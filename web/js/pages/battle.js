@@ -48,6 +48,7 @@ export async function renderBattle(view, route, arg) {
     replay: null,
     matchId: null,
     busy: false,
+    heatmap: false,
   };
   const initialPlaybackSpeed = getSavedPlaybackSpeed();
   if (route === "battle" && byName.get(arg)?.available) {
@@ -373,6 +374,21 @@ export async function renderBattle(view, route, arg) {
     );
 
     speed.value = String(initialPlaybackSpeed);
+    const heatmapBtn = h(
+      "button",
+      {
+        type: "button",
+        class: "btn input--small",
+        "aria-pressed": "false",
+        onclick: () => {
+          state.heatmap = !state.heatmap;
+          renderer.setHeatmap(state.heatmap);
+          heatmapBtn.setAttribute("aria-pressed", String(state.heatmap));
+          if (state.replay && player.replay === state.replay) player.draw();
+        },
+      },
+      "Heatmap",
+    );
     const download = h("a", { class: "link-quiet", download: "replay.json" }, "Download replay");
     const buttons = [
       button("Back to start", "first", () => player.step(-Infinity)),
@@ -388,12 +404,13 @@ export async function renderBattle(view, route, arg) {
       slider,
       turnLabel,
       speed,
+      heatmapBtn,
       download,
     );
     return {
       el,
       setEnabled(enabled, last = 0, matchId = null) {
-        [...buttons, slider, speed].forEach((b) => (b.disabled = !enabled));
+        [...buttons, slider, speed, heatmapBtn].forEach((b) => (b.disabled = !enabled));
         slider.max = last;
         download.hidden = !matchId;
         if (matchId) download.href = `/api/matches/${matchId}/replay`;

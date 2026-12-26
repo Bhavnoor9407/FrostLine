@@ -31,12 +31,19 @@ export class Replay {
     }
 
     // Frames only store claims that changed, so rebuild full ownership once per frame.
+    const tileCount = this.width * this.height;
     this.owners = [];
-    const owners = new Int8Array(this.width * this.height).fill(-1);
+    this.ownershipTotals = [new Uint16Array(tileCount), new Uint16Array(tileCount)];
+    const owners = new Int8Array(tileCount).fill(-1);
     for (const frame of this.frames) {
       for (const [x, y, owner] of frame.claims) owners[y * this.width + x] = owner;
       this.owners.push(owners.slice());
+      for (let idx = 0; idx < tileCount; idx++) {
+        const owner = owners[idx];
+        if (owner === 0 || owner === 1) this.ownershipTotals[owner][idx] += 1;
+      }
     }
+    this.maxOwnership = Math.max(1, this.frames.length);
     this.messages = this.frames.map((_, i) => this.#narrate(i));
   }
 
