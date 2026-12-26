@@ -2,6 +2,7 @@
 // Routes: #/battle, #/battle/<bot-name> (preselects Amber), #/watch/<match-id>.
 
 import { api } from "../api.js";
+import { ScoreChart } from "../chart.js";
 import { TEAMS, avatarUrl, h, mount, sprite } from "../dom.js";
 import { Narrator, Player, SPEEDS } from "../player.js";
 import { Renderer, drawMapThumb } from "../renderer.js";
@@ -61,6 +62,33 @@ export async function renderBattle(view, route, arg) {
   const narrator = new Narrator(text, live);
   const cards = [0, 1].map((p) => trainerCard(p));
   const controls = playbackControls();
+  const chartCanvas = h("canvas", {
+    class: "score-chart__canvas",
+    role: "img",
+    "aria-label": "Tile count over time. Click to jump to a turn.",
+  });
+  const chartPanel = h(
+    "div",
+    { class: "score-chart", hidden: true },
+    h(
+      "div",
+      { class: "score-chart__legend" },
+      h(
+        "span",
+        { class: "score-chart__item" },
+        h("span", { class: "swatch swatch--amber", "aria-hidden": "true" }),
+        TEAMS[0].name,
+      ),
+      h(
+        "span",
+        { class: "score-chart__item" },
+        h("span", { class: "swatch swatch--tide", "aria-hidden": "true" }),
+        TEAMS[1].name,
+      ),
+      h("span", { class: "score-chart__hint" }, "Click chart to seek"),
+    ),
+    h("div", { class: "score-chart__body" }, chartCanvas),
+  );
   const log = h("ol", { class: "log__list" });
 
   const startButton = h("button", { class: "btn btn--primary", type: "button", onclick: startBattle }, "Start battle");
@@ -112,6 +140,7 @@ export async function renderBattle(view, route, arg) {
           h("div", { class: "field__frame" }, canvas),
           h("div", { class: "textbox" }, text, h("span", { class: "textbox__caret", "aria-hidden": "true" }), live),
           controls.el,
+          chartPanel,
         ),
         cards[1].el,
       ),
@@ -126,6 +155,10 @@ export async function renderBattle(view, route, arg) {
   const renderer = new Renderer(canvas);
   await renderer.init();
   const player = new Player(renderer, onFrame);
+  const chart = new ScoreChart(chartCanvas, (turn) => {
+    player.pause();
+    player.seek(turn);
+  });
 
   player.speed = initialPlaybackSpeed;
 
@@ -135,6 +168,7 @@ export async function renderBattle(view, route, arg) {
     renderer.setMap(map, frame.clientWidth);
     if (state.replay && player.replay === state.replay) player.draw();
     else renderer.drawPreview();
+    if (!chartPanel.hidden) chart.resize();
   };
   const observer = new ResizeObserver(() => resize());
   observer.observe(frame);
@@ -142,6 +176,8 @@ export async function renderBattle(view, route, arg) {
   async function showPreview() {
     state.replay = null;
     state.matchId = null;
+    chartPanel.hidden = true;
+    chart.setReplay(null);
     controls.setEnabled(false);
     await renderer.setAvatars(state.picks.map((p) => p.avatar));
     resize();
@@ -159,6 +195,8 @@ export async function renderBattle(view, route, arg) {
     await renderer.setAvatars([0, 1].map((p) => state.replay.avatar(p)));
     resize();
     log.replaceChildren();
+    chartPanel.hidden = false;
+    chart.setReplay(state.replay);
     controls.setEnabled(true, state.replay.lastFrame, match.id);
     player.load(state.replay);
     player.play();
@@ -176,6 +214,7 @@ export async function renderBattle(view, route, arg) {
       }),
     );
     controls.update(index, replay.lastFrame, playing);
+    chart.setTurn(index);
 
     // The last line of a turn is its most important one (verdicts and lead changes come last).
     const lines = replay.messages[index];
@@ -443,6 +482,7 @@ export async function renderBattle(view, route, arg) {
 
   return () => {
     player.pause();
+    chart.destroy();
     observer.disconnect();
     document.removeEventListener("keydown", onKey);
   };
