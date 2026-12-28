@@ -558,6 +558,47 @@ canvas {
   min-width: 9.5ch;
 }
 
+.score-chart {
+  padding: 10px 12px;
+  background: var(--snow);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+.score-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 6px;
+  font-family: var(--display);
+  font-size: var(--step--1);
+}
+.score-chart__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch--amber {
+  background: var(--amber);
+}
+.swatch--tide {
+  background: var(--tide);
+}
+.score-chart__hint {
+  margin-left: auto;
+  font-family: var(--body);
+  color: var(--ink-soft);
+}
+.score-chart__body {
+  width: 100%;
+}
+.score-chart__canvas {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
 .setup {
   display: grid;
   gap: 16px;
