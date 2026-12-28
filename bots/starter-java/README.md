@@ -9,7 +9,7 @@ A beginner-friendly Java bot for FrostLine.
 ## Running the Bot
 From this directory, run `java Bot.java`.
 
-The bot reads JSON messages from standard input and writes JSON responses to standard output.
+The bot communicates using newline-delimited JSON (NDJSON): it reads one JSON message per line from standard input and writes one JSON response per line to standard output. It flushes each response and sends diagnostic errors to standard error.
 
 ## How It Works
 - Initialization: Reads player information and map details.
