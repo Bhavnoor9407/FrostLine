@@ -268,6 +268,10 @@ canvas {
   width: 40px;
   padding: 0;
 }
+.btn[aria-pressed="true"] {
+  background: var(--moss-light);
+  box-shadow: inset 2px 2px 0 0 rgba(10, 16, 13, 0.25);
+}
 
 .icon {
   display: block;

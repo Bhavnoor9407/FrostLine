@@ -7,6 +7,10 @@ import { avatarUrl } from "./dom.js";
 
 const SPRITE = 16;
 const TEAM_FILL = ["rgba(196, 131, 42, 0.30)", "rgba(63, 127, 147, 0.30)"];
+const TEAM_RGB = [
+  [196, 131, 42],
+  [63, 127, 147],
+];
 const TEAM_LINE = ["#c4832a", "#3f7f93"];
 const INK = "#2b2421";
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -43,6 +47,11 @@ export class Renderer {
     this.avatars = [null, null];
     this.map = null;
     this.scale = 2;
+    this.heatmap = false;
+  }
+
+  setHeatmap(enabled) {
+    this.heatmap = Boolean(enabled);
   }
 
   async init() {
@@ -106,6 +115,10 @@ export class Renderer {
    * Units glide between tiles; spawns fade in; clash effects play at their tile.
    */
   drawFrame(replay, index, t, now) {
+    if (this.heatmap) {
+      this.#drawHeatmap(replay);
+      return;
+    }
     const frame = replay.frames[index];
     const next = replay.frames[Math.min(index + 1, replay.lastFrame)];
     const blending = index < replay.lastFrame && t > 0;
@@ -160,14 +173,7 @@ export class Renderer {
     }
 
     // Crystals and bases on top of the tint so they stay crisp.
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        const c = map.rows[y][x];
-        if (c === "*") this.#blit(ctx, this.sprites.crystal, x, y);
-        else if (c === "A") this.#blit(ctx, this.sprites["base-amber"], x, y);
-        else if (c === "B") this.#blit(ctx, this.sprites["base-tide"], x, y);
-      }
-    }
+    this.#drawLandmarks();
 
     // Units sharing a tile are drawn once with a count badge.
     const stacks = new Map();
@@ -188,6 +194,45 @@ export class Renderer {
       const name = e.type === "spawn" ? "spawn" : `clash-${Math.min(3, Math.floor(t * 3) + 1)}`;
       if (e.type === "spawn" && t > 0.6) continue;
       this.#blit(ctx, this.sprites[name], e.x, e.y);
+    }
+  }
+
+  #drawHeatmap(replay) {
+    const { ctx, map } = this;
+    const s = SPRITE * this.scale;
+    const [amberTurns, tideTurns] = replay.ownershipTotals;
+    const maxTurns = replay.maxOwnership;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.ground, 0, 0);
+
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const idx = y * map.width + x;
+        const a = amberTurns[idx];
+        const b = tideTurns[idx];
+        const total = a + b;
+        if (total === 0) continue;
+        const r = Math.round((TEAM_RGB[0][0] * a + TEAM_RGB[1][0] * b) / total);
+        const g = Math.round((TEAM_RGB[0][1] * a + TEAM_RGB[1][1] * b) / total);
+        const bl = Math.round((TEAM_RGB[0][2] * a + TEAM_RGB[1][2] * b) / total);
+        const alpha = 0.14 + 0.7 * (total / maxTurns);
+        ctx.fillStyle = `rgba(${r}, ${g}, ${bl}, ${alpha.toFixed(3)})`;
+        ctx.fillRect(x * s, y * s, s, s);
+      }
+    }
+
+    this.#drawLandmarks();
+  }
+
+  #drawLandmarks() {
+    const { ctx, map } = this;
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const c = map.rows[y][x];
+        if (c === "*") this.#blit(ctx, this.sprites.crystal, x, y);
+        else if (c === "A") this.#blit(ctx, this.sprites["base-amber"], x, y);
+        else if (c === "B") this.#blit(ctx, this.sprites["base-tide"], x, y);
+      }
     }
   }
 
